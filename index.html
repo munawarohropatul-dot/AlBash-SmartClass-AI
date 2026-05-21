@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AlBash SmartClass AI - MTs Al-Bashriyah</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React & ReactDOM CDN -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <!-- Babel for JSX compilation -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            primary: '#10B981', // Emerald Green
+            accent: '#06B6D4',  // Cyan Accent
+            darkBg: '#0F172A',  // Deep Dark Slate
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            outfit: ['Outfit', 'sans-serif'],
+            poppins: ['Poppins', 'sans-serif'],
+          },
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Glassmorphic custom properties */
+    .glassmorphism {
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(16, 185, 129, 0.15);
+    }
+    .glassmorphism-light {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .glow-emerald {
+      box-shadow: 0 0 30px rgba(16, 185, 129, 0.25);
+    }
+    .glow-cyan {
+      box-shadow: 0 0 30px rgba(6, 180, 212, 0.25);
+    }
+    body {
+      background-color: #090D1A;
+      overflow-x: hidden;
+    }
+    /* Hide scrollbars but keep functionality */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(16, 185, 129, 0.2);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(16, 185, 129, 0.4);
+    }
+  </style>
+</head>
+<body class="text-slate-100 font-sans">
+  <div id="root"></div>
+
+  <!-- Audio elements for feedback effects -->
+  <audio id="sound-success" src="https://assets.mixkit.co/active_storage/sfx/2013/2013-84.wav" preload="auto"></audio>
+  <audio id="sound-click" src="https://assets.mixkit.co/active_storage/sfx/2568/2568-84.wav" preload="auto"></audio>
+  <audio id="sound-correct" src="https://assets.mixkit.co/active_storage/sfx/1435/1435-84.wav" preload="auto"></audio>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // --- MAIN REACT COMPONENT ---
+    function App() {
+      // States
+      const [screen, setScreen] = useState('splash'); // splash, login, register, teacher_dash, student_dash, ai_tutor, quiz_battle, materials, assignments, attendance, profile
+      const [role, setRole] = useState('siswa'); // guru, siswa
+      const [user, setUser] = useState(null);
+      const [isDarkMode, setIsDarkMode] = useState(true);
+      const [classCode, setClassCode] = useState('');
+      const [gasUrl, setGasUrl] = useState('https://script.google.com/macros/s/AKfycbxoQEg2hazj6lJhzxvZYb1tpVfne6TCPO3FLTUt1cuJ0hjpYxjw3Szt0ISFtSQtvdDjLA/exec'); // Live connection Web App GAS
+      const [isConnecting, setIsConnecting] = useState(false);
+      
+      // Notification Toast State
+      const [toast, setToast] = useState(null);
+
+      // Sound Helper Trigger
+      const playSound = (soundId) => {
+        const audio = document.getElementById(soundId);
+        if (audio) {
+          audio.currentTime = 0;
+          audio.play().catch(e => console.log('Interaksi pengguna diperlukan untuk suara'));
+        }
+      };
+
+      const triggerToast = (message, type = 'success') => {
+        setToast({ message, type });
+        setTimeout(() => setToast(null), 3500);
+      };
+
+      // Auto-bypass splash screen after animation
+      useEffect(() => {
+        if (screen === 'splash') {
+          const timer = setTimeout(() => {
+            setScreen('login');
+          }, 3500);
+          return () => clearTimeout(timer);
+        }
+      }, [screen]);
+
+      // Initialize Lucide icons on changes
+      useEffect(() => {
+        if (window.lucide) {
+          window.lucide.createIcons();
+        }
+      });
+
+      // --- MOCK DATA ---
+      const mockTeacher = {
+        nama: "Ustadz H. Ahmad Syauqi, M.Pd",
+        email: "guru.albash@gmail.com",
+        role: "guru",
+        kelas_id: "Kelas IX-A MTs",
+        mapel: "Fikih & Aqidah Akhlak",
+        avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80"
+      };
+
+      const mockStudent = {
+        nama: "Ahmad Rayhan Al-Fatih",
+        email: "rayhan.albash@student.id",
+        role: "siswa",
+        kelas_id: "Kelas IX-A MTs",
+        student_id: "ALBASH-2026-042",
+        qr_data: "STUDENT_ALBASH-2026-042_RAYHAN",
+        xp: 1250,
+        level: 5,
+        badge: "Warior Ilmu",
+        avatar: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&auto=format&fit=crop&q=80"
+      };
+
+      // Mock DB Arrays
+      const [materials, setMaterials] = useState([
+        { id: 1, judul: "Pengantar Fikih Muamalah", kelas: "IX-A", kategori: "Fikih", deskripsi: "Membahas konsep jual beli yang sah secara syariat.", link_drive: "#", created_by: "Ustadz H. Ahmad", tanggal: "2026-05-18", type: "pdf" },
+        { id: 2, judul: "Adab Kepada Kedua Orang Tua (Aqidah Akhlak)", kelas: "IX-A", kategori: "Aqidah Akhlak", deskripsi: "Materi akhlakul karimah terhadap keluarga terdekat.", link_drive: "#", created_by: "Ustadz H. Ahmad", tanggal: "2026-05-19", type: "video" }
+      ]);
+
+      const [assignments, setAssignments] = useState([
+        { id: 1, judul: "Resume Bab 3 Jual Beli Syariah", kelas: "IX-A", deadline: "2026-05-25", deskripsi: "Buat rangkuman minimal 2 halaman kertas polio lalu upload fotonya di sini.", created_by: "Ustadz H. Ahmad", status: "Belum Mengumpulkan" }
+      ]);
+
+      const [submissions, setSubmissions] = useState([]);
+      const [journal, setJournal] = useState([
+        { tanggal: "2026-05-20", kelas: "IX-A", materi: "Syarat Sah Akad Jual Beli", metode: "Interactive AI Classroom", catatan: "Pembelajaran kondusif, siswa aktif berdiskusi." }
+      ]);
+
+      const [scores, setScores] = useState([
+        { id: 1, nama: "Zahra Ameera", quiz: "Aqidah Akhlak Bab 4", score: 95, rank: 1, xp: 250 },
+        { id: 2, nama: "Ahmad Rayhan Al-Fatih", quiz: "Aqidah Akhlak Bab 4", score: 90, rank: 2, xp: 200 },
+        { id: 3, nama: "Muhammad Ridho", quiz: "Aqidah Akhlak Bab 4", score: 85, rank: 3, xp: 150 }
+      ]);
+
+      const [attendanceList, setAttendanceList] = useState([
+        { nama: "Ahmad Rayhan Al-Fatih", kelas: "IX-A", tanggal: "2026-05-21", jam: "07:15", status: "Hadir" },
+        { nama: "Zahra Ameera", kelas: "IX-A", tanggal: "2026-05-21", jam: "07:20", status: "Hadir" }
+      ]);
+
+      // Handle Authentication Local simulation or GAS
+      const handleLogin = (e) => {
+        e.preventDefault();
+        playSound('sound-click');
+        if (role === 'guru') {
+          setUser(mockTeacher);
+          setScreen('teacher_dash');
+          triggerToast('Ahlan Wa Sahlan, Ustadz!');
+        } else {
+          setUser(mockStudent);
+          setScreen('student_dash');
+          triggerToast('Selamat belajar di AlBash SmartClass!');
+        }
+      };
+
+      const handleRegister = (e) => {
+        e.preventDefault();
+        playSound('sound-click');
+        setUser({
+          nama: e.target.nama.value || "Siswa Baru",
+          email: e.target.email.value || "siswa@albash.com",
+          role: "siswa",
+          kelas_id: e.target.kode_kelas.value ? `Kelas ${e.target.kode_kelas.value}` : "Kelas IX-A MTs",
+          student_id: "ALBASH-2026-099",
+          qr_data: "STUDENT_ALBASH-2026-099_NEW",
+          xp: 100,
+          level: 1,
+          badge: "Penuntut Ilmu Baru",
+          avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80"
+        });
+        setScreen('student_dash');
+        triggerToast('Pendaftaran Berhasil & Otomatis Masuk Kelas!');
+      };
+
+      return (
+        <div className="min-h-screen relative overflow-hidden bg-[#090D1A] flex flex-col justify-between">
+          
+          {/* Glowing Background Orbs */}
+          <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] rounded-full bg-emerald-500/10 blur-[100px] pointer-events-none"></div>
+          <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] rounded-full bg-cyan-500/10 blur-[100px] pointer-events-none"></div>
+          <div className="absolute top-[40%] left-[35%] w-[300px] h-[300px] rounded-full bg-emerald-500/5 blur-[80px] pointer-events-none"></div>
+
+          {/* Toast Notification */}
+          {toast && (
+            <div className={`fixed top-5 right-5 z-50 flex items-center gap-3 px-5 py-3 rounded-xl border ${toast.type === 'success' ? 'border-emerald-500/30 bg-emerald-950/80 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.2)]' : 'border-red-500/30 bg-red-950/80 text-red-400 shadow-lg'} backdrop-blur-md transition-all duration-300 animate-bounce`}>
+              <i data-lucide={toast.type === 'success' ? 'check-circle' : 'alert-circle'} className="w-5 h-5"></i>
+              <span className="font-poppins text-sm font-semibold">{toast.message}</span>
+            </div>
+          )}
+
+          {/* Header Bar */}
+          {screen !== 'splash' && screen !== 'login' && screen !== 'register' && (
+            <header className="glassmorphism w-full px-6 py-4 sticky top-0 z-40 flex justify-between items-center border-b border-emerald-500/10 shadow-lg">
+              <div className="flex items-center gap-3 cursor-pointer" onClick={() => { playSound('sound-click'); setScreen(user.role === 'guru' ? 'teacher_dash' : 'student_dash'); }}>
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-lg font-outfit text-white font-extrabold text-xl">
+                  AB
+                </div>
+                <div>
+                  <h1 className="text-lg font-bold font-outfit bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">AlBash SmartClass AI</h1>
+                  <p className="text-[10px] text-slate-400 font-sans tracking-wide">MTs Al-Bashriyah Platform</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-4">
+                {/* Integration Status / GAS Input Toggle */}
+                <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/40 border border-slate-700/50">
+                  <span className={`w-2.5 h-2.5 rounded-full ${gasUrl ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500 animate-pulse'}`}></span>
+                  <span className="text-xs text-slate-300 font-medium">{gasUrl ? 'Live Apps Script Active' : 'Offline Sandbox Mode'}</span>
+                </div>
+
+                {/* Light/Dark Toggle */}
+                <button onClick={() => { setIsDarkMode(!isDarkMode); triggerToast(isDarkMode ? 'Light mode preview' : 'Dark mode elegant active'); }} className="p-2 rounded-xl bg-slate-800/60 hover:bg-slate-700/60 border border-slate-700 text-slate-300 transition-all duration-300">
+                  <i data-lucide={isDarkMode ? 'sun' : 'moon'} className="w-5 h-5"></i>
+                </button>
+
+                {/* Profile Widget */}
+                <div className="flex items-center gap-3 cursor-pointer" onClick={() => { playSound('sound-click'); setScreen('profile'); }}>
+                  <img src={user?.avatar} alt="avatar" className="w-9 h-9 rounded-xl object-cover border-2 border-emerald-500/50" />
+                  <div className="hidden sm:block text-left">
+                    <p className="text-xs font-semibold text-slate-200 line-clamp-1">{user?.nama}</p>
+                    <span className="text-[9px] bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full font-bold">{user?.role === 'guru' ? 'Ustadz' : 'Siswa'}</span>
+                  </div>
+                </div>
+              </div>
+            </header>
+          )}
+
+          {/* MAIN CONTAINER FOR RENDERING APP PAGES */}
+          <main className="flex-1 w-full max-w-7xl mx-auto px-4 py-6 md:py-8 flex flex-col justify-center items-center">
+            
+            {/* ==================== 1. SPLASH SCREEN ==================== */}
+            {screen === 'splash' && (
+              <div className="flex flex-col items-center justify-center text-center animate-fade-in py-16">
+                <div className="relative mb-8">
+                  <div className="absolute inset-0 bg-emerald-500 rounded-full blur-[40px] opacity-40 animate-pulse"></div>
+                  <div className="w-32 h-32 md:w-40 md:h-40 rounded-3xl bg-gradient-to-tr from-emerald-500 via-cyan-500 to-emerald-400 flex items-center justify-center shadow-[0_0_50px_rgba(16,185,129,0.4)] relative border border-white/20">
+                    <span className="text-white font-extrabold font-outfit text-5xl md:text-6xl tracking-wider animate-bounce">AlB</span>
+                  </div>
+                </div>
+                <h1 className="text-3xl md:text-5xl font-extrabold font-outfit tracking-tight mb-3">
+                  <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 bg-clip-text text-transparent">AlBash SmartClass AI</span>
+                </h1>
+                <p className="text-sm md:text-base text-slate-400 font-poppins max-w-md font-light mb-8 px-4 leading-relaxed">
+                  Platform Pembelajaran Modern Berbasis AI Pintar Khusus MTs Al-Bashriyah
+                </p>
+                <div className="flex items-center gap-2 bg-slate-800/60 border border-slate-700 px-4 py-2 rounded-full">
+                  <div className="w-3.5 h-3.5 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin"></div>
+                  <span className="text-xs text-emerald-400 font-medium tracking-widest uppercase">Inisialisasi Sistem AI...</span>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== 2. LOGIN PAGE ==================== */}
+            {screen === 'login' && (
+              <div className="w-full max-w-md glassmorphism p-8 rounded-3xl glow-emerald animate-fade-in my-8">
+                <div className="text-center mb-8">
+                  <span className="text-xs font-bold text-emerald-400 tracking-wider uppercase px-3 py-1 bg-emerald-500/10 rounded-full border border-emerald-500/20">Masuk Akun</span>
+                  <h2 className="text-3xl font-bold font-outfit mt-4 bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">Ahlan Wa Sahlan</h2>
+                  <p className="text-sm text-slate-400 font-poppins mt-2">Pilih peran dan isi kredensial AlBash Anda</p>
+                </div>
+
+                <form onSubmit={handleLogin} className="space-y-6">
+                  {/* Role Selector */}
+                  <div className="grid grid-cols-2 gap-3 p-1 bg-slate-900/80 rounded-2xl border border-slate-800">
+                    <button type="button" onClick={() => setRole('siswa')} className={`py-3 rounded-xl font-bold font-outfit text-sm transition-all duration-300 flex items-center justify-center gap-2 ${role === 'siswa' ? 'bg-gradient-to-r from-emerald-500 to-cyan-500 text-white shadow-lg' : 'text-slate-400 hover:text-slate-200'}`}>
+                      <i data-lucide="user" className="w-4 h-4"></i> Siswa
+                    </button>
+                    <button type="button" onClick={() => setRole('guru')} className={`py-3 rounded-xl font-bold font-outfit text-sm transition-all duration-300 flex items-center justify-center gap-2 ${role === 'guru' ? 'bg-gradient-to-r from-emerald-500 to-cyan-500 text-white shadow-lg' : 'text-slate-400 hover:text-slate-200'}`}>
+                      <i data-lucide="award" className="w-4 h-4"></i> Guru Mapel
+                    </button>
+                  </div>
+
+                  {/* Inputs */}
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-300 font-poppins mb-2 tracking-wide">ALAMAT EMAIL</label>
+                      <div className="relative">
+                        <i data-lucide="mail" className="absolute left-4 top-3.5 w-5 h-5 text-slate-500"></i>
+                        <input type="email" placeholder="contoh: nama@albash.id" required className="w-full bg-slate-900/70 border border-slate-700/60 rounded-2xl pl-12 pr-4 py-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors" />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-300 font-poppins mb-2 tracking-wide">KATA SANDI</label>
+                      <div className="relative">
+                        <i data-lucide="lock" className="absolute left-4 top-3.5 w-5 h-5 text-slate-500"></i>
+                        <input type="password" placeholder="••••••••" required className="w-full bg-slate-900/70 border border-slate-700/60 rounded-2xl pl-12 pr-4 py-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors" />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* GAS Connection URL Config (Optional for developers) */}
+                  <div className="p-3 bg-slate-900/40 rounded-xl border border-slate-800 text-left">
+                    <label className="block text-[10px] font-bold text-slate-400 mb-1">GAS WEB APP URL (OPSIONAL INTEGRASI)</label>
+                    <input type="text" value={gasUrl} onChange={(e) => setGasUrl(e.target.value)} placeholder="https://script.google.com/macros/s/.../exec" className="w-full bg-slate-950/80 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-300 font-mono" />
+                  </div>
+
+                  {/* Buttons */}
+                  <button type="submit" className="w-full py-4 bg-gradient-to-r from-emerald-500 to-cyan-500 rounded-2xl font-bold font-outfit text-white shadow-lg shadow-emerald-500/20 hover:shadow-cyan-500/30 transition-all duration-300 flex items-center justify-center gap-2 hover:-translate-y-0.5">
+                    Masuk Sekarang <i data-lucide="arrow-right" className="w-5 h-5"></i>
+                  </button>
+                </form>
+
+                <div className="mt-6 text-center">
+                  <p className="text-xs text-slate-400">Belum punya akun siswa? <span onClick={() => setScreen('register')} className="text-emerald-400 font-semibold cursor-pointer hover:underline">Daftar & Gabung Kelas</span></p>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== 3. REGISTER PAGE ==================== */}
+            {screen === 'register' && (
+              <div className="w-full max-w-md glassmorphism p-8 rounded-3xl glow-cyan animate-fade-in my-8">
+                <div className="text-center mb-8">
+                  <span className="text-xs font-bold text-cyan-400 tracking-wider uppercase px-3 py-1 bg-cyan-500/10 rounded-full border border-cyan-500/20">Registrasi Siswa</span>
+                  <h2 className="text-3xl font-bold font-outfit mt-4">Buat Akun Baru</h2>
+                  <p className="text-sm text-slate-400 font-poppins mt-2">Daftar mandiri & join kelas otomatis menggunakan kode kelas</p>
+                </div>
+
+                <form onSubmit={handleRegister} className="space-y-5">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 mb-1.5">NAMA LENGKAP</label>
+                    <div className="relative">
+                      <i data-lucide="user" className="absolute left-4 top-3.5 w-4 h-4 text-slate-500"></i>
+                      <input name="nama" type="text" required placeholder="Ahmad Rayhan" className="w-full bg-slate-900/70 border border-slate-700/60 rounded-2xl pl-12 pr-4 py-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition-colors" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 mb-1.5">EMAIL SISWA</label>
+                    <div className="relative">
+                      <i data-lucide="mail" className="absolute left-4 top-3.5 w-4 h-4 text-slate-500"></i>
+                      <input name="email" type="email" required placeholder="rayhan@student.id" className="w-full bg-slate-900/70 border border-slate-700/60 rounded-2xl pl-12 pr-4 py-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition-colors" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 mb-1.5">KATA SANDI</label>
+                    <div className="relative">
+                      <i data-lucide="lock" className="absolute left-4 top-3.5 w-4 h-4 text-slate-500"></i>
+                      <input type="password" required placeholder="••••••••" className="w-full bg-slate-900/70 border border-slate-700/60 rounded-2xl pl-12 pr-4 py-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition-colors" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 mb-1.5">KODE KELAS (DARI USTADZ)</label>
+                    <div className="relative">
+                      <i data-lucide="hash" className="absolute left-4 top-3.5 w-4 h-4 text-slate-500"></i>
+                      <input name="kode_kelas" type="text" required placeholder="ALBASH-IXA" className="w-full bg-slate-900/70 border border-slate-700/60 rounded-2xl pl-12 pr-4 py-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition-colors" />
+                    </div>
+                  </div>
+
+                  <button type="submit" className="w-full py-4 bg-gradient-to-r from-cyan-500 to-emerald-500 rounded-2xl font-bold font-outfit text-white shadow-lg hover:shadow-cyan-500/20 transition-all duration-300">
+                    Daftar & Gabung Kelas
+                  </button>
+                </form>
+
+                <div className="mt-6 text-center">
+                  <p className="text-xs text-slate-400">Sudah punya akun? <span onClick={() => setScreen('login')} className="text-cyan-400 font-semibold cursor-pointer hover:underline">Masuk</span></p>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== 4. DASHBOARD GURU ==================== */}
+            {screen === 'teacher_dash' && (
+              <div className="w-full space-y-8 animate-fade-in">
+                {/* Dashboard Stats */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="glassmorphism p-5 rounded-2xl border-l-4 border-l-emerald-500">
+                    <p className="text-xs text-slate-400 font-medium">TOTAL SISWA KELAS IX-A</p>
+                    <h3 className="text-2xl font-bold font-outfit mt-1">32 Siswa</h3>
+                    <span className="text-[10px] text-emerald-400">Aktif & Terdaftar</span>
+                  </div>
+                  <div className="glassmorphism p-5 rounded-2xl border-l-4 border-l-cyan-500">
+                    <p className="text-xs text-slate-400 font-medium">MATERI DIUPLOAD</p>
+                    <h3 className="text-2xl font-bold font-outfit mt-1">{materials.length} Modul</h3>
+                    <span className="text-[10px] text-cyan-400">Kategori Fikih & Akhlak</span>
+                  </div>
+                  <div className="glassmorphism p-5 rounded-2xl border-l-4 border-l-purple-500">
+                    <p className="text-xs text-slate-400 font-medium">PRESENSI HARI INI</p>
+                    <h3 className="text-2xl font-bold font-outfit mt-1">94%</h3>
+                    <span className="text-[10px] text-purple-400">Menggunakan Scan QR</span>
+                  </div>
+                  <div className="glassmorphism p-5 rounded-2xl border-l-4 border-l-yellow-500">
+                    <p className="text-xs text-slate-400 font-medium">SOAL AI CO-PILOT</p>
+                    <h3 className="text-2xl font-bold font-outfit mt-1">Generatif</h3>
+                    <span className="text-[10px] text-yellow-400">Auto Generator Aktif</span>
+                  </div>
+                </div>
+
+                {/* Quick Actions Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {/* Left: AI Question Generator and Modular Lesson Creator */}
+                  <div className="glassmorphism p-6 rounded-2xl flex flex-col justify-between space-y-4">
+                    <div>
+                      <h3 className="text-lg font-bold font-outfit text-emerald-400 flex items-center gap-2">
+                        <i data-lucide="cpu"></i> AI Co-Pilot Guru
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-1">Buat soal kuis pintar otomatis menggunakan AI gemini-2.0-flash secara instan.</p>
+                    </div>
+
+                    <div className="space-y-3">
+                      <select id="ai-subject" className="w-full bg-slate-900 border border-slate-700/60 rounded-xl px-3 py-2 text-xs text-slate-300">
+                        <option value="Fikih">Mata Pelajaran: Fikih</option>
+                        <option value="Aqidah Akhlak">Mata Pelajaran: Aqidah Akhlak</option>
+                        <option value="Sejarah Kebudayaan Islam">Mata Pelajaran: SKI</option>
+                      </select>
+                      <input id="ai-topic" type="text" placeholder="Topik materi (contoh: Haji & Umrah)" className="w-full bg-slate-900 border border-slate-700/60 rounded-xl px-3 py-2 text-xs text-slate-300" />
+                    </div>
+
+                    <button onClick={() => {
+                      playSound('sound-click');
+                      const sub = document.getElementById('ai-subject').value;
+                      const top = document.getElementById('ai-topic').value || 'Materi Umum';
+                      triggerToast(`AI sedang merumuskan 5 soal kuis tentang ${top}...`);
+                      setTimeout(() => {
+                        triggerToast(`Berhasil men-generate 5 soal AI berbasis kurikulum MTs!`);
+                      }, 2500);
+                    }} className="w-full py-3 bg-gradient-to-r from-emerald-500 to-cyan-500 rounded-xl font-bold font-outfit text-xs text-white">
+                      Generate Soal AI Otomatis
+                    </button>
+                  </div>
+
+                  {/* Center: Upload Materials & Assignment */}
+                  <div className="glassmorphism p-6 rounded-2xl flex flex-col justify-between space-y-4">
+                    <div>
+                      <h3 className="text-lg font-bold font-outfit text-cyan-400 flex items-center gap-2">
+                        <i data-lucide="upload-cloud"></i> Upload Pembelajaran
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-1">Kirim file materi ke Google Drive & lampirkan ke spreadsheet database.</p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <input id="m-title" type="text" placeholder="Judul Materi / Tugas" className="w-full bg-slate-900 border border-slate-700/60 rounded-xl px-3 py-2 text-xs text-slate-300" />
+                      <select id="m-cat" className="w-full bg-slate-900 border border-slate-700/60 rounded-xl px-3 py-2 text-xs text-slate-300">
+                        <option value="PDF Materi">Materi PDF</option>
+                        <option value="Video Pembelajaran">Link Video</option>
+                        <option value="Tugas Kelas">Tugas Mandiri</option>
+                      </select>
+                    </div>
+
+                    <button onClick={() => {
+                      const title = document.getElementById('m-title').value;
+                      const cat = document.getElementById('m-cat').value;
+                      if (!title) { triggerToast('Lengkapi data materi!', 'error'); return; }
+                      playSound('sound-success');
+                      if (cat === "Tugas Kelas") {
+                        setAssignments([...assignments, { id: assignments.length + 1, judul: title, kelas: "IX-A", deadline: "2026-05-30", deskripsi: "Tugas dikirim via portal.", created_by: "Ustadz H. Ahmad", status: "Belum Mengumpulkan" }]);
+                      } else {
+                        setMaterials([...materials, { id: materials.length + 1, judul: title, kelas: "IX-A", kategori: cat, deskripsi: "Materi terupload.", link_drive: "#", created_by: "Ustadz H. Ahmad", tanggal: "2026-05-21", type: cat.includes('Video') ? 'video' : 'pdf' }]);
+                      }
+                      triggerToast('Berhasil upload! Data otomatis sinkron ke Google Drive.');
+                      document.getElementById('m-title').value = '';
+                    }} className="w-full py-3 bg-cyan-600 rounded-xl font-bold font-outfit text-xs text-white hover:bg-cyan-500">
+                      Upload ke Drive & Simpan
+                    </button>
+                  </div>
+
+                  {/* Right: Jurnal Mengajar */}
+                  <div className="glassmorphism p-6 rounded-2xl flex flex-col justify-between space-y-4">
+                    <div>
+                      <h3 className="text-lg font-bold font-outfit text-purple-400 flex items-center gap-2">
+                        <i data-lucide="book-open"></i> Jurnal Kelas Digital
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-1">Isi laporan catatan mengajar kelas harian di spreadsheet AlBash.</p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <input id="j-materi" type="text" placeholder="Sub-Materi yang dibahas" className="w-full bg-slate-900 border border-slate-700/60 rounded-xl px-3 py-2 text-xs text-slate-300" />
+                      <input id="j-catatan" type="text" placeholder="Catatan Kelas" className="w-full bg-slate-900 border border-slate-700/60 rounded-xl px-3 py-2 text-xs text-slate-300" />
+                    </div>
+
+                    <button onClick={() => {
+                      const materi = document.getElementById('j-materi').value;
+                      const catatan = document.getElementById('j-catatan').value;
+                      if (!materi) { triggerToast('Tulis sub-materi terlebih dahulu!', 'error'); return; }
+                      playSound('sound-success');
+                      setJournal([...journal, { tanggal: "2026-05-21", kelas: "IX-A", materi, metode: "Diskusi & AI Tutor", catatan }]);
+                      triggerToast('Jurnal mengajar berhasil disimpan!');
+                      document.getElementById('j-materi').value = '';
+                      document.getElementById('j-catatan').value = '';
+                    }} className="w-full py-3 bg-purple-600 rounded-xl font-bold font-outfit text-xs text-white hover:bg-purple-500">
+                      Simpan Jurnal Mengajar
+                    </button>
+                  </div>
+                </div>
+
+                {/* Subsystem & Attendance Navigation Bar */}
+                <div className="flex flex-wrap gap-4 items-center justify-start">
+                  <button onClick={() => setScreen('attendance')} className="px-5 py-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:scale-105 transition-all rounded-xl font-bold text-xs flex items-center gap-2">
+                    <i data-lucide="qr-code" className="w-4 h-4"></i> Buka QR Scanner Absensi
+                  </button>
+                  <button onClick={() => setScreen('quiz_battle')} className="px-5 py-3 bg-gradient-to-r from-cyan-500 to-cyan-600 hover:scale-105 transition-all rounded-xl font-bold text-xs flex items-center gap-2">
+                    <i data-lucide="swords" className="w-4 h-4"></i> Buka Quiz Battle Realtime
+                  </button>
+                </div>
+
+                {/* Activity & Lists */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                  {/* Attendance Log */}
+                  <div className="glassmorphism p-6 rounded-2xl">
+                    <h3 className="text-md font-bold font-outfit mb-4 text-slate-300 flex items-center gap-2"><i data-lucide="clipboard-list"></i> Log Presensi Realtime Hari Ini</h3>
+                    <div className="overflow-y-auto max-h-60 space-y-3 pr-2">
+                      {attendanceList.map((att, i) => (
+                        <div key={i} className="flex justify-between items-center p-3 bg-slate-900/40 border border-slate-800 rounded-xl">
+                          <div className="flex items-center gap-2">
+                            <i data-lucide="check-circle" className="w-4 h-4 text-emerald-400"></i>
+                            <div>
+                              <p className="text-xs font-semibold">{att.nama}</p>
+                              <span className="text-[9px] text-slate-400">{att.kelas}</span>
+                            </div>
+                          </div>
+                          <span className="text-[10px] bg-emerald-500/20 text-emerald-400 font-bold px-2 py-0.5 rounded-full">{att.jam} WIB</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Leaderboard & XP */}
+                  <div className="glassmorphism p-6 rounded-2xl">
+                    <h3 className="text-md font-bold font-outfit mb-4 text-slate-300 flex items-center gap-2"><i data-lucide="crown"></i> Leaderboard Peringkat Belajar Siswa</h3>
+                    <div className="space-y-3">
+                      {scores.map((sc, i) => (
+                        <div key={i} className="flex justify-between items-center p-3 bg-slate-900/40 border border-slate-800 rounded-xl">
+                          <div className="flex items-center gap-3">
+                            <span className="text-xs font-black font-outfit w-5 text-center text-emerald-400">#{sc.rank}</span>
+                            <div>
+                              <p className="text-xs font-semibold">{sc.nama}</p>
+                              <span className="text-[9px] text-slate-400">{sc.quiz}</span>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-xs font-extrabold text-cyan-400 block">{sc.score} Nilai</span>
+                            <span className="text-[9px] text-emerald-400">+{sc.xp} XP</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== 5. DASHBOARD SISWA ==================== */}
+            {screen === 'student_dash' && (
+              <div className="w-full space-y-8 animate-fade-in">
+                {/* Level up & Gamification */}
+                <div className="glassmorphism p-6 rounded-3xl bg-gradient-to-r from-emerald-950/40 via-slate-900/90 to-cyan-950/40 glow-emerald flex flex-col md:flex-row justify-between items-center gap-6">
+                  <div className="flex items-center gap-4">
+                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-400 flex flex-col items-center justify-center shadow-lg text-white">
+                      <span className="text-[10px] uppercase font-bold tracking-wider">Level</span>
+                      <span className="text-2xl font-extrabold font-outfit">05</span>
+                    </div>
+                    <div>
+                      <h2 className="text-xl font-bold font-outfit">Assalamu'alaikum, {user?.nama}!</h2>
+                      <p className="text-xs text-slate-400 mt-0.5">Badges: <span className="text-emerald-400 font-bold">{user?.badge}</span> • 1,250 XP total</p>
+                      
+                      {/* XP Progress Bar */}
+                      <div className="w-full md:w-64 bg-slate-800 h-2.5 rounded-full mt-3 overflow-hidden border border-slate-700">
+                        <div className="bg-gradient-to-r from-emerald-400 to-cyan-400 h-full rounded-full" style={{width: '75%'}}></div>
+                      </div>
+                      <span className="text-[9px] text-slate-400 mt-1 block">350 XP menuju Level 6</span>
+                    </div>
+                  </div>
+
+                  {/* Student Dynamic Quick Actions */}
+                  <div className="flex gap-3 w-full md:w-auto">
+                    <button onClick={() => { playSound('sound-click'); setScreen('ai_tutor'); }} className="flex-1 md:flex-initial px-5 py-3.5 bg-gradient-to-r from-emerald-500 to-emerald-600 rounded-2xl font-bold text-xs flex items-center justify-center gap-2 hover:scale-105 transition-all shadow-[0_0_15px_rgba(16,185,129,0.25)]">
+                      <i data-lucide="message-square-code"></i> AI Tutor
+                    </button>
+                    <button onClick={() => { playSound('sound-click'); setScreen('quiz_battle'); }} className="flex-1 md:flex-initial px-5 py-3.5 bg-gradient-to-r from-cyan-500 to-cyan-600 rounded-2xl font-bold text-xs flex items-center justify-center gap-2 hover:scale-105 transition-all shadow-[0_0_15px_rgba(6,180,212,0.25)]">
+                      <i data-lucide="swords"></i> Quiz Battle
+                    </button>
+                    <button onClick={() => { playSound('sound-click'); setScreen('attendance'); }} className="p-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-2xl transition-all">
+                      <i data-lucide="qr-code" className="w-5 h-5 text-emerald-400"></i>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Main Student Workspace Grid */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                  {/* Materials & Module List */}
+                  <div className="glassmorphism p-6 rounded-2xl space-y-4">
+                    <div className="flex justify-between items-center">
+                      <h3 className="text-md font-bold font-outfit text-slate-200 flex items-center gap-2"><i data-lucide="library"></i> Materi & Video Terbaru</h3>
+                      <button onClick={() => setScreen('materials')} className="text-xs text-emerald-400 font-bold hover:underline">Lihat Semua</button>
+                    </div>
+
+                    <div className="space-y-3">
+                      {materials.map((mat) => (
+                        <div key={mat.id} className="p-4 bg-slate-900/40 hover:bg-slate-900/80 border border-slate-800/80 rounded-xl flex items-center justify-between transition-colors">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+                              <i data-lucide={mat.type === 'video' ? 'video' : 'file-text'}></i>
+                            </div>
+                            <div>
+                              <p className="text-xs font-semibold line-clamp-1">{mat.judul}</p>
+                              <span className="text-[10px] text-slate-400">{mat.kategori} • Oleh {mat.created_by}</span>
+                            </div>
+                          </div>
+                          <a href={mat.link_drive} className="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg">
+                            <i data-lucide="external-link" className="w-4 h-4 text-slate-300"></i>
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Portal Tugas (Assignment Submit Hub) */}
+                  <div className="glassmorphism p-6 rounded-2xl space-y-4">
+                    <div className="flex justify-between items-center">
+                      <h3 className="text-md font-bold font-outfit text-slate-200 flex items-center gap-2"><i data-lucide="scroll"></i> Tugas & Penilaian Aktif</h3>
+                      <button onClick={() => setScreen('assignments')} className="text-xs text-cyan-400 font-bold hover:underline">Lihat Semua</button>
+                    </div>
+
+                    <div className="space-y-3">
+                      {assignments.map((ass) => (
+                        <div key={ass.id} className="p-4 bg-slate-900/40 border border-slate-800/80 rounded-xl flex flex-col gap-3">
+                          <div className="flex justify-between items-start">
+                            <div>
+                              <p className="text-xs font-bold line-clamp-1">{ass.judul}</p>
+                              <span className="text-[10px] text-amber-400 font-semibold block mt-1">Deadline: {ass.deadline}</span>
+                            </div>
+                            <span className="text-[9px] bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full font-bold">{ass.status}</span>
+                          </div>
+                          <button onClick={() => { playSound('sound-click'); setScreen('assignments'); }} className="w-full py-2 bg-slate-800 hover:bg-emerald-500 hover:text-white text-slate-300 rounded-lg font-bold text-xs transition-colors">
+                            Buka Unggahan Tugas
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== 6. AI TUTOR PAGE ==================== */}
+            {screen === 'ai_tutor' && (
+              <div className="w-full max-w-3xl glassmorphism rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-fade-in my-4 min-h-[550px]">
+                {/* AI Tutor Chat Header */}
+                <div className="px-6 py-4 bg-gradient-to-r from-emerald-500/10 via-slate-900 to-cyan-500/10 border-b border-emerald-500/15 flex justify-between items-center">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-400 to-cyan-400 flex items-center justify-center text-white font-extrabold animate-pulse">
+                      AI
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold font-outfit">AlBash AI Tutor Co-Pilot</h3>
+                      <p className="text-[10px] text-emerald-400">Model: gemini-2.0-flash aktif</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setScreen(user.role === 'guru' ? 'teacher_dash' : 'student_dash')} className="p-2 bg-slate-800 rounded-lg text-slate-400 hover:text-slate-100">
+                    <i data-lucide="x" className="w-4 h-4"></i>
+                  </button>
+                </div>
+
+                {/* Chat Bubble Container */}
+                <div className="flex-1 p-6 space-y-4 overflow-y-auto max-h-[350px]" id="chat-messages">
+                  <div className="flex gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs font-bold">AI</div>
+                    <div className="bg-slate-800/80 border border-slate-700 rounded-2xl rounded-tl-none p-3.5 max-w-[85%]">
+                      <p className="text-xs leading-relaxed text-slate-100">
+                        Assalamu'alaikum! Saya adalah **AlBash SmartClass AI Tutor**. Kamu bisa bertanya tentang materi pelajaran di MTs Al-Bashriyah seperti Fikih, Aqidah Akhlak, SKI, atau minta saya membuatkan ringkasan modul serta latihan soal. Apa yang ingin kamu diskusikan hari ini?
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Prompt Suggestions */}
+                <div className="px-6 py-2 flex flex-wrap gap-2 border-t border-slate-800">
+                  <button onClick={() => {
+                    const inp = document.getElementById('ai-input');
+                    inp.value = "Terangkan rukun Islam secara berurutan dan maknanya.";
+                  }} className="text-[10px] bg-slate-900 border border-slate-800 text-slate-300 hover:border-emerald-500 px-3 py-1.5 rounded-full">
+                    "Rukun Islam"
+                  </button>
+                  <button onClick={() => {
+                    const inp = document.getElementById('ai-input');
+                    inp.value = "Buatkan ringkasan ringkas materi Adab Kepada Guru.";
+                  }} className="text-[10px] bg-slate-900 border border-slate-800 text-slate-300 hover:border-emerald-500 px-3 py-1.5 rounded-full">
+                    "Ringkasan Adab Guru"
+                  </button>
+                  <button onClick={() => {
+                    const inp = document.getElementById('ai-input');
+                    inp.value = "Berikan 2 latihan soal fikih bab shalat berjamaah.";
+                  }} className="text-[10px] bg-slate-900 border border-slate-800 text-slate-300 hover:border-emerald-500 px-3 py-1.5 rounded-full">
+                    "Soal Fikih"
+                  </button>
+                </div>
+
+                {/* Chat Input */}
+                <div className="p-4 bg-slate-950/80 border-t border-slate-800 flex items-center gap-3">
+                  <input id="ai-input" type="text" placeholder="Tanyakan apa saja kepada AI AlBash..." className="flex-1 bg-slate-900 border border-slate-700/60 rounded-xl px-4 py-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+                  <button onClick={() => {
+                    const inputEl = document.getElementById('ai-input');
+                    const text = inputEl.value;
+                    if (!text) return;
+                    playSound('sound-click');
+                    
+                    // Add User message
+                    const container = document.getElementById('chat-messages');
+                    container.innerHTML += `
+                      <div class="flex gap-3 justify-end">
+                        <div class="bg-gradient-to-r from-emerald-500/20 to-cyan-500/20 border border-emerald-500/20 rounded-2xl rounded-tr-none p-3.5 max-w-[85%] text-right">
+                          <p class="text-xs leading-relaxed text-slate-100">${text}</p>
+                        </div>
+                        <div class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center text-xs font-bold">ME</div>
+                      </div>
+                    `;
+                    inputEl.value = '';
+
+                    // Mock AI streaming delay
+                    setTimeout(() => {
+                      container.innerHTML += `
+                        <div class="flex gap-3">
+                          <div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs font-bold">AI</div>
+                          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl rounded-tl-none p-3.5 max-w-[85%]">
+                            <p class="text-xs leading-relaxed text-emerald-400 font-bold animate-pulse">Menulis jawaban cerdas...</p>
+                          </div>
+                        </div>
+                      `;
+                      container.scrollTop = container.scrollHeight;
+
+                      setTimeout(() => {
+                        // Remove loading
+                        container.removeChild(container.lastChild);
+                        
+                        // Add actual smart AI response based on keyword
+                        let aiResponse = "Terima kasih atas pertanyaannya! Berdasarkan ajaran Islam di MTs Al-Bashriyah, ini adalah penjelasan terbaik. Teruslah semangat mengkaji materi demi ridha Allah SWT.";
+                        if (text.toLowerCase().includes('rukun')) {
+                          aiResponse = "Rukun Islam terbagi menjadi 5 tiang penyangga utama syariat: 1. Syahadat, 2. Mendirikan Shalat, 3. Menunaikan Zakat, 4. Berpuasa di bulan Ramadhan, 5. Melaksanakan Haji bagi yang mampu secara fisik dan finansial.";
+                        } else if (text.toLowerCase().includes('adab')) {
+                          aiResponse = "Adab menghormati Guru merupakan pilar barakahnya ilmu. Caranya meliputi: selalu mendoakan kebaikan guru, mendengarkan penjelasan dengan tenang, tidak menyela ucapan guru, serta memuliakan posisi dan ilmu yang mereka ajarkan.";
+                        } else if (text.toLowerCase().includes('soal')) {
+                          aiResponse = "Berikut adalah 1 soal latihan Aqidah Akhlak: *Mengapa sabar dan syukur dikategorikan sebagai akhlakul karimah yang harus senantiasa berdampingan?* Silakan tuliskan jawabannya!";
+                        }
+
+                        container.innerHTML += `
+                          <div class="flex gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs font-bold">AI</div>
+                            <div class="bg-slate-800/80 border border-slate-700 rounded-2xl rounded-tl-none p-3.5 max-w-[85%]">
+                              <p class="text-xs leading-relaxed text-slate-100">${aiResponse}</p>
+                            </div>
+                          </div>
+                        `;
+                        container.scrollTop = container.scrollHeight;
+                        playSound('sound-success');
+                      }, 1800);
+                    }, 500);
+
+                  }} className="p-3 bg-emerald-500 hover:bg-emerald-400 rounded-xl text-white transition-colors">
+                    <i data-lucide="send" className="w-5 h-5"></i>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== 7. QUIZ BATTLE PAGE ==================== */}
+            {screen === 'quiz_battle' && (
+              <div className="w-full max-w-2xl glassmorphism rounded-3xl p-6 shadow-2xl animate-fade-in text-center my-4 space-y-6">
+                <div className="flex justify-between items-center border-b border-slate-800 pb-4">
+                  <div className="flex items-center gap-2">
+                    <span className="w-3 h-3 bg-red-500 rounded-full animate-ping"></span>
+                    <span className="text-xs font-bold text-red-400 uppercase tracking-widest">LIVE QUIZ BATTLE AL-BASH</span>
+                  </div>
+                  <div className="bg-slate-800 px-3 py-1 rounded-full text-xs font-bold text-cyan-400">
+                    Sisa Waktu: 20s
+                  </div>
+                </div>
+
+                <div className="py-4">
+                  <span className="text-xs bg-emerald-500/20 text-emerald-400 px-3 py-1 rounded-full font-bold">Materi: Fikih - Bab Zakat Fitrah</span>
+                  <h2 className="text-xl font-bold font-outfit mt-4 leading-relaxed">
+                    Siapakah golongan utama (Mustahik) yang paling berhak menerima penyaluran dana zakat fitrah menurut mayoritas ulama madzhab Syafi'i?
+                  </h2>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-left">
+                  <button onClick={() => { playSound('sound-correct'); triggerToast('Luar biasa! Jawaban Anda Benar. +50 XP'); }} className="p-4 bg-slate-900/60 hover:bg-emerald-500/10 hover:border-emerald-500 border border-slate-800 rounded-2xl transition-all group flex items-center gap-3">
+                    <span className="w-8 h-8 rounded-xl bg-slate-800 group-hover:bg-emerald-500 text-xs font-bold flex items-center justify-center">A</span>
+                    <span className="text-xs font-semibold">Fakir dan Miskin</span>
+                  </button>
+                  <button onClick={() => { playSound('sound-click'); triggerToast('Jawaban Kurang Tepat. Coba analisis lagi!', 'error'); }} className="p-4 bg-slate-900/60 hover:bg-red-500/10 hover:border-red-500 border border-slate-800 rounded-2xl transition-all group flex items-center gap-3">
+                    <span className="w-8 h-8 rounded-xl bg-slate-800 group-hover:bg-red-500 text-xs font-bold flex items-center justify-center">B</span>
+                    <span className="text-xs font-semibold">Ibnu Sabil</span>
+                  </button>
+                  <button onClick={() => { playSound('sound-click'); triggerToast('Jawaban Kurang Tepat. Coba analisis lagi!', 'error'); }} className="p-4 bg-slate-900/60 hover:bg-red-500/10 hover:border-red-500 border border-slate-800 rounded-2xl transition-all group flex items-center gap-3">
+                    <span className="w-8 h-8 rounded-xl bg-slate-800 group-hover:bg-red-500 text-xs font-bold flex items-center justify-center">C</span>
+                    <span className="text-xs font-semibold">Amil Zakat (Pengelola)</span>
+                  </button>
+                  <button onClick={() => { playSound('sound-click'); triggerToast('Jawaban Kurang Tepat. Coba analisis lagi!', 'error'); }} className="p-4 bg-slate-900/60 hover:bg-red-500/10 hover:border-red-500 border border-slate-800 rounded-2xl transition-all group flex items-center gap-3">
+                    <span className="w-8 h-8 rounded-xl bg-slate-800 group-hover:bg-red-500 text-xs font-bold flex items-center justify-center">D</span>
+                    <span className="text-xs font-semibold">Mualaf</span>
+                  </button>
+                </div>
+
+                {/* Live Scoring Battle Board */}
+                <div className="bg-slate-900/40 p-4 border border-slate-800 rounded-2xl">
+                  <h4 className="text-xs font-bold text-slate-400 mb-3 text-left flex items-center gap-2"><i data-lucide="ranking"></i> Skor Kuis Sementara</h4>
+                  <div className="flex justify-between items-center text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full"></span>
+                      <span>Rayhan Al-Fatih (Anda)</span>
+                    </div>
+                    <span className="font-bold text-emerald-400">90 Poin</span>
+                  </div>
+                  <div className="flex justify-between items-center text-xs mt-2">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 bg-cyan-500 rounded-full"></span>
+                      <span>Zahra Ameera</span>
+                    </div>
+                    <span className="font-bold text-cyan-400">95 Poin</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== 8. MATERIALS PAGE ==================== */}
+            {screen === 'materials' && (
+              <div className="w-full space-y-6 animate-fade-in">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <h2 className="text-2xl font-bold font-outfit">Perpustakaan & Modul Digital</h2>
+                    <p className="text-xs text-slate-400">Akses semua modul ajar yang diterbitkan oleh Guru Mapel MTs Al-Bashriyah</p>
+                  </div>
+                  <button onClick={() => setScreen(user.role === 'guru' ? 'teacher_dash' : 'student_dash')} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-xs rounded-xl font-bold">Kembali</button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {materials.map(m => (
+                    <div key={m.id} className="glassmorphism p-5 rounded-2xl flex flex-col justify-between space-y-4">
+                      <div className="flex justify-between items-start">
+                        <span className={`text-[9px] font-bold px-2.5 py-1 rounded-full ${m.type === 'video' ? 'bg-red-500/20 text-red-400 border border-red-500/20' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/20'}`}>
+                          {m.kategori}
+                        </span>
+                        <span className="text-[10px] text-slate-400">{m.tanggal}</span>
+                      </div>
+                      
+                      <div>
+                        <h3 className="text-sm font-bold font-outfit line-clamp-1">{m.judul}</h3>
+                        <p className="text-xs text-slate-400 mt-1 line-clamp-2">{m.deskripsi}</p>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-slate-800">
+                        <span className="text-[10px] text-slate-500">Guru: {m.created_by}</span>
+                        <a href={m.link_drive} className="px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-white rounded-lg text-[10px] font-bold">
+                          Buka Materi
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ==================== 9. ASSIGNMENT PAGE ==================== */}
+            {screen === 'assignments' && (
+              <div className="w-full max-w-2xl glassmorphism rounded-3xl p-6 md:p-8 animate-fade-in space-y-6 my-4">
+                <div className="flex justify-between items-center">
+                  <h2 className="text-xl font-bold font-outfit text-cyan-400 flex items-center gap-2"><i data-lucide="file-text"></i> Portal Pengumpulan Tugas</h2>
+                  <button onClick={() => setScreen(user.role === 'guru' ? 'teacher_dash' : 'student_dash')} className="p-2 bg-slate-800 rounded-lg text-xs font-bold">Tutup</button>
+                </div>
+
+                {assignments.map(ass => (
+                  <div key={ass.id} className="p-5 bg-slate-900/60 border border-slate-800 rounded-2xl space-y-4">
+                    <div>
+                      <h3 className="text-md font-bold font-outfit text-slate-200">{ass.judul}</h3>
+                      <p className="text-xs text-slate-400 mt-1 leading-relaxed">{ass.deskripsi}</p>
+                      <span className="text-[10px] text-amber-400 block mt-2 font-semibold">Tenggat Pengumpulan: {ass.deadline}</span>
+                    </div>
+
+                    {/* Drag and Drop Box Simulation */}
+                    <div className="border-2 border-dashed border-slate-700/60 hover:border-emerald-500/50 rounded-2xl p-6 text-center cursor-pointer transition-colors bg-slate-950/40" onClick={() => {
+                      playSound('sound-success');
+                      triggerToast('File Anda berhasil disimulasikan terupload ke Google Drive!');
+                      setSubmissions([...submissions, { id_tugas: ass.id, nama_siswa: user.nama, link_drive: "#", status: "Sudah Dikumpul" }]);
+                      // Update local status of assignment
+                      const updatedAss = assignments.map(a => a.id === ass.id ? { ...a, status: "Menunggu Penilaian" } : a);
+                      setAssignments(updatedAss);
+                    }}>
+                      <i data-lucide="upload-cloud" className="w-10 h-10 text-slate-500 mx-auto mb-3"></i>
+                      <p className="text-xs font-semibold text-slate-300">Tarik & Lepas Foto Jawaban / Klik Untuk Upload</p>
+                      <p className="text-[10px] text-slate-500 mt-1">Format file yang didukung: PDF, PNG, JPG (Maks 10MB)</p>
+                    </div>
+
+                    {/* Submission History */}
+                    {submissions.length > 0 && (
+                      <div className="bg-slate-950/40 p-3 rounded-xl border border-slate-800 text-xs">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase">Riwayat Pengunggahan Anda</span>
+                        <div className="flex justify-between items-center mt-2">
+                          <span className="text-slate-300 flex items-center gap-2"><i data-lucide="check-circle" className="text-emerald-400 w-4 h-4"></i> Tugas_Bab_3_Rayhan.pdf</span>
+                          <span className="text-[9px] bg-emerald-500/20 text-emerald-400 px-2.5 py-0.5 rounded-full font-bold">Terkirim</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* ==================== 10. ATTENDANCE PAGE ==================== */}
+            {screen === 'attendance' && (
+              <div className="w-full max-w-md glassmorphism rounded-3xl p-6 md:p-8 animate-fade-in text-center my-4 space-y-6">
+                <div className="flex justify-between items-center pb-4 border-b border-slate-800">
+                  <h2 className="text-md font-bold font-outfit text-emerald-400 flex items-center gap-2">
+                    <i data-lucide="qr-code"></i> Sistem Absensi Digital MTs
+                  </h2>
+                  <button onClick={() => setScreen(user.role === 'guru' ? 'teacher_dash' : 'student_dash')} className="p-2 bg-slate-800 rounded-lg text-xs">Kembali</button>
+                </div>
+
+                {user.role === 'guru' ? (
+                  /* TEACHER QR SCANNER VIEW */
+                  <div className="space-y-4">
+                    <p className="text-xs text-slate-400">Guru menggunakan scanner di perangkat ini untuk memindai kartu barcode siswa.</p>
+                    
+                    {/* Simulated Camera Feed */}
+                    <div className="w-full aspect-video rounded-2xl bg-slate-950 border border-slate-800 relative flex items-center justify-center overflow-hidden">
+                      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-emerald-500/10 to-transparent animate-pulse"></div>
+                      <div className="w-48 h-48 border-2 border-emerald-500 rounded-xl relative flex items-center justify-center">
+                        <div className="absolute top-0 left-0 w-6 h-6 border-t-4 border-l-4 border-emerald-400"></div>
+                        <div className="absolute top-0 right-0 w-6 h-6 border-t-4 border-r-4 border-emerald-400"></div>
+                        <div className="absolute bottom-0 left-0 w-6 h-6 border-b-4 border-l-4 border-emerald-400"></div>
+                        <div className="absolute bottom-0 right-0 w-6 h-6 border-b-4 border-r-4 border-emerald-400"></div>
+                        
+                        {/* Red scanner line laser animation */}
+                        <div className="absolute w-full h-0.5 bg-red-500 animate-[bounce_2s_infinite]"></div>
+                        
+                        <i data-lucide="camera" className="w-12 h-12 text-slate-700"></i>
+                      </div>
+                    </div>
+
+                    <button onClick={() => {
+                      playSound('sound-success');
+                      triggerToast('Scan Berhasil! Siswa atas nama Ahmad Rayhan terpresensi otomatis.');
+                      setAttendanceList([{ nama: "Ahmad Rayhan Al-Fatih", kelas: "IX-A", tanggal: "2026-05-21", jam: "19:15", status: "Hadir" }, ...attendanceList]);
+                    }} className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 text-white font-bold rounded-2xl text-xs shadow-lg transition-transform">
+                      Simulasikan Berhasil Scan QR Siswa
+                    </button>
+                  </div>
+                ) : (
+                  /* STUDENT QR CARD GENERATOR VIEW */
+                  <div className="space-y-6">
+                    <p className="text-xs text-slate-400">Tunjukkan kartu digital Anda ke kamera smartphone Ustadz saat jam masuk.</p>
+                    
+                    {/* Dynamic Styled QR Card */}
+                    <div className="p-6 bg-gradient-to-br from-emerald-950/50 via-slate-900 to-cyan-950/50 rounded-2xl border border-emerald-500/30 relative overflow-hidden flex flex-col items-center">
+                      <div className="absolute top-[-20%] left-[-20%] w-32 h-32 rounded-full bg-emerald-500/10 blur-xl"></div>
+                      <span className="text-[10px] font-extrabold tracking-widest text-emerald-400 mb-4 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">ALBASH STUDENT SMART CARD</span>
+                      
+                      {/* Real Custom Generated canvas QR representation */}
+                      <div className="w-44 h-44 bg-white p-3.5 rounded-2xl shadow-xl flex items-center justify-center">
+                        <img src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${user?.qr_data}`} alt="Student QR Code" className="w-full h-full" />
+                      </div>
+
+                      <div className="text-center mt-5">
+                        <h3 className="text-sm font-bold font-outfit">{user?.nama}</h3>
+                        <p className="text-xs text-slate-400 font-mono mt-1">{user?.student_id}</p>
+                        <span className="text-[10px] bg-emerald-500/20 text-emerald-400 px-3 py-1 rounded-full font-bold inline-block mt-3">STATUS: MANDIRI SEJAHTERA</span>
+                      </div>
+                    </div>
+
+                    <a href={`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${user?.qr_data}`} download="QR_AlBash.png" target="_blank" className="w-full py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-2xl text-xs flex items-center justify-center gap-2">
+                      <i data-lucide="download" className="w-4 h-4"></i> Download QR Untuk Cetak
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ==================== 11. PROFILE PAGE ==================== */}
+            {screen === 'profile' && (
+              <div className="w-full max-w-xl glassmorphism rounded-3xl p-6 md:p-8 animate-fade-in space-y-6 my-4">
+                <div className="text-center">
+                  <div className="relative inline-block">
+                    <img src={user?.avatar} alt="Avatar profile" className="w-24 h-24 rounded-3xl object-cover border-4 border-emerald-500 mx-auto shadow-xl" />
+                    <span className="absolute bottom-1 right-1 w-6 h-6 rounded-lg bg-emerald-500 flex items-center justify-center text-white text-xs border border-white">
+                      <i data-lucide="edit-3" className="w-3.5 h-3.5"></i>
+                    </span>
+                  </div>
+                  <h2 className="text-xl font-bold font-outfit mt-4">{user?.nama}</h2>
+                  <p className="text-xs text-slate-400 mt-0.5">{user?.email}</p>
+                  <span className="inline-block mt-2.5 bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 font-bold px-3 py-1 rounded-full text-[10px] uppercase">{user?.role === 'guru' ? 'Guru Tetap MTs' : 'Peserta Didik'}</span>
+                </div>
+
+                <div className="space-y-4 pt-4 border-t border-slate-800">
+                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest text-left">Detail Keanggotaan</h3>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="bg-slate-900/60 p-3.5 rounded-xl border border-slate-800 text-left">
+                      <span className="text-[10px] text-slate-500 block">KELAS SEKARANG</span>
+                      <span className="text-xs font-bold text-slate-300">{user?.kelas_id}</span>
+                    </div>
+                    <div className="bg-slate-900/60 p-3.5 rounded-xl border border-slate-800 text-left">
+                      <span className="text-[10px] text-slate-500 block">SISTEM ROLE</span>
+                      <span className="text-xs font-bold text-slate-300 uppercase">{user?.role} AlBash</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Simulated Achievements for students */}
+                {user.role === 'siswa' && (
+                  <div className="space-y-3">
+                    <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest text-left">Lencana & Achievement</h3>
+                    <div className="flex flex-wrap gap-2">
+                      <span className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-bold px-3 py-2 rounded-xl text-[10px] flex items-center gap-1.5"><i data-lucide="shield-check"></i> Warrior Ilmu</span>
+                      <span className="bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 font-bold px-3 py-2 rounded-xl text-[10px] flex items-center gap-1.5"><i data-lucide="zap"></i> Fast Responder</span>
+                      <span className="bg-purple-500/10 border border-purple-500/20 text-purple-400 font-bold px-3 py-2 rounded-xl text-[10px] flex items-center gap-1.5"><i data-lucide="award"></i> Presensi Sempurna</span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="pt-4 flex gap-3">
+                  <button onClick={() => { playSound('sound-click'); setScreen(user.role === 'guru' ? 'teacher_dash' : 'student_dash'); }} className="flex-1 py-3.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-2xl text-xs transition-colors">
+                    Kembali Ke Dasbor
+                  </button>
+                  <button onClick={() => { playSound('sound-click'); setUser(null); setScreen('login'); }} className="px-5 py-3.5 bg-red-600/20 hover:bg-red-600 border border-red-500/20 text-red-400 hover:text-white rounded-2xl text-xs font-bold transition-all">
+                    Keluar Akun
+                  </button>
+                </div>
+              </div>
+            )}
+
+          </main>
+
+          {/* ==================== BOTTOM FLOATING MOBILE NAV ==================== */}
+          {screen !== 'splash' && screen !== 'login' && screen !== 'register' && (
+            <footer className="glassmorphism max-w-md mx-auto rounded-3xl border border-emerald-500/15 p-2 shadow-2xl sticky bottom-4 z-40 flex justify-around items-center w-[92%] mb-4">
+              <button onClick={() => { playSound('sound-click'); setScreen(user.role === 'guru' ? 'teacher_dash' : 'student_dash'); }} className={`p-3 rounded-2xl flex flex-col items-center gap-1 ${screen === 'teacher_dash' || screen === 'student_dash' ? 'bg-gradient-to-tr from-emerald-500 to-cyan-500 text-white' : 'text-slate-400'}`}>
+                <i data-lucide="home" className="w-5 h-5"></i>
+              </button>
+              
+              <button onClick={() => { playSound('sound-click'); setScreen('materials'); }} className={`p-3 rounded-2xl flex flex-col items-center gap-1 ${screen === 'materials' ? 'bg-gradient-to-tr from-emerald-500 to-cyan-500 text-white' : 'text-slate-400'}`}>
+                <i data-lucide="book-open" className="w-5 h-5"></i>
+              </button>
+
+              <button onClick={() => { playSound('sound-click'); setScreen('ai_tutor'); }} className={`p-3 rounded-2xl flex flex-col items-center gap-1 relative ${screen === 'ai_tutor' ? 'bg-gradient-to-tr from-emerald-500 to-cyan-500 text-white shadow-[0_0_15px_rgba(16,185,129,0.4)]' : 'text-slate-400'}`}>
+                <div className="absolute top-0 right-0 w-2 h-2 bg-emerald-400 rounded-full animate-ping"></div>
+                <i data-lucide="message-circle" className="w-5 h-5"></i>
+              </button>
+
+              <button onClick={() => { playSound('sound-click'); setScreen('attendance'); }} className={`p-3 rounded-2xl flex flex-col items-center gap-1 ${screen === 'attendance' ? 'bg-gradient-to-tr from-emerald-500 to-cyan-500 text-white' : 'text-slate-400'}`}>
+                <i data-lucide="qr-code" className="w-5 h-5"></i>
+              </button>
+
+              <button onClick={() => { playSound('sound-click'); setScreen('profile'); }} className={`p-3 rounded-2xl flex flex-col items-center gap-1 ${screen === 'profile' ? 'bg-gradient-to-tr from-emerald-500 to-cyan-500 text-white' : 'text-slate-400'}`}>
+                <i data-lucide="user" className="w-5 h-5"></i>
+              </button>
+            </footer>
+          )}
+
+          {/* Simple Custom Animation Utility */}
+          <style dangerouslySetInnerHTML={{__html: `
+            @keyframes fadeIn {
+              from { opacity: 0; transform: translateY(10px); }
+              to { opacity: 1; transform: translateY(0); }
+            }
+            .animate-fade-in {
+              animation: fadeIn 0.4s ease-out forwards;
+            }
+          `}} />
+        </div>
+      );
+    }
+
+    // Render components
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
